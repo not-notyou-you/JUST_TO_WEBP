@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>JUST TO WEBP</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        body {
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background: linear-gradient(135deg, #006064 0%, #00bcd4 100%);
+            padding: 20px;
+        }
+        .container {
+            background: #e0f7fa;
+            border-radius: 30px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.25), 
+                        0 10px 10px rgba(0,0,0,0.1),
+                        inset 0 2px 4px rgba(255,255,255,0.6),
+                        inset 0 -2px 4px rgba(0,0,0,0.05);
+            padding: 40px;
+            max-width: 600px;
+            width: 100%;
+            text-align: center;
+        }
+        h1 {
+            font-size: 2.5rem;
+            font-weight: 700;
+            color: #004d40;
+            margin-bottom: 10px;
+            letter-spacing: 1px;
+            text-shadow: 0 2px 4px rgba(255,255,255,0.5);
+        }
+        .subtitle {
+            color: #00695c;
+            margin-bottom: 30px;
+        }
+        .drop-zone {
+            border: 3px dashed #00acc1;
+            border-radius: 20px;
+            padding: 40px 20px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            background: #f0fdfa;
+            margin-bottom: 25px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1),
+                        inset 0 2px 4px rgba(255,255,255,0.8),
+                        inset 0 -2px 4px rgba(0,0,0,0.05);
+        }
+        .drop-zone:hover, .drop-zone.dragover {
+            border-color: #00838f;
+            background: #e0f2f1;
+            transform: scale(1.01);
+            box-shadow: 0 6px 12px rgba(0,0,0,0.15),
+                        inset 0 2px 4px rgba(255,255,255,0.8),
+                        inset 0 -2px 4px rgba(0,0,0,0.05);
+        }
+        .drop-zone p {
+            color: #00695c;
+            font-size: 1.1rem;
+            margin: 10px 0;
+        }
+        input[type="file"] {
+            display: none;
+        }
+        .btn {
+            background: linear-gradient(145deg, #00bcd4, #00838f);
+            color: white;
+            border: none;
+            padding: 15px 40px;
+            font-size: 1.2rem;
+            border-radius: 50px;
+            cursor: pointer;
+            transition: background 0.3s ease, box-shadow 0.3s ease;
+            margin-top: 10px;
+            width: 100%;
+            letter-spacing: 1px;
+            font-weight: 600;
+            box-shadow: 0 6px 12px rgba(0,0,0,0.2),
+                        inset 0 2px 4px rgba(255,255,255,0.4),
+                        inset 0 -2px 4px rgba(0,0,0,0.1);
+        }
+        .btn:hover {
+            background: linear-gradient(145deg, #00acc1, #006064);
+            box-shadow: 0 8px 16px rgba(0,0,0,0.25),
+                        inset 0 2px 4px rgba(255,255,255,0.4),
+                        inset 0 -2px 4px rgba(0,0,0,0.1);
+        }
+        .btn:disabled {
+            background: #b0bec5;
+            cursor: not-allowed;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+        }
+        .file-list {
+            margin: 20px 0;
+            max-height: 150px;
+            overflow-y: auto;
+            text-align: left;
+            border: 1px solid #b2dfdb;
+            border-radius: 10px;
+            padding: 10px;
+            background: #ffffff;
+            box-shadow: inset 0 2px 4px rgba(0,0,0,0.05);
+        }
+        .file-item {
+            padding: 5px 0;
+            border-bottom: 1px solid #e0f2f1;
+            font-size: 0.9rem;
+            color: #004d40;
+            display: flex;
+            justify-content: space-between;
+        }
+        .file-item:last-child {
+            border-bottom: none;
+        }
+        .progress {
+            width: 100%;
+            height: 20px;
+            background: #cfd8dc;
+            border-radius: 10px;
+            margin: 20px 0;
+            overflow: hidden;
+            display: none;
+            box-shadow: inset 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .progress-bar {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(90deg, #00bcd4, #00838f);
+            transition: width 0.3s;
+            border-radius: 10px;
+        }
+        .status {
+            margin-top: 15px;
+            color: #004d40;
+            min-height: 25px;
+        }
+        .notification {
+            background: #e0f7fa;
+            border: 1px solid #00acc1;
+            border-radius: 10px;
+            padding: 10px;
+            margin: 10px 0;
+            font-size: 0.9rem;
+            color: #006064;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>JUST TO WEBP</h1>
+        <p class="subtitle">Ubah gambar apa pun menjadi WebP dengan mudah</p>
+        <div class="drop-zone" id="dropZone">
+            <p><strong>Drop your file here</strong></p>
+            <p>atau klik untuk memilih file (mendukung banyak file)</p>
+            <input type="file" id="fileInput" multiple accept="image/*">
+        </div>
+        <div class="file-list" id="fileList"></div>
+        <div class="progress" id="progressContainer">
+            <div class="progress-bar" id="progressBar"></div>
+        </div>
+        <button class="btn" id="convertBtn" disabled>Convert to WebP</button>
+        <div class="status" id="status"></div>
+        <div class="notification" id="permissionNotice" style="display:none;">
+            Browser mungkin meminta izin untuk mengunduh beberapa file. Izinkan untuk menyimpan hasil konversi.
+        </div>
+    </div>
+    <script>
+        const dropZone = document.getElementById('dropZone');
+        const fileInput = document.getElementById('fileInput');
+        const fileList = document.getElementById('fileList');
+        const convertBtn = document.getElementById('convertBtn');
+        const progressContainer = document.getElementById('progressContainer');
+        const progressBar = document.getElementById('progressBar');
+        const status = document.getElementById('status');
+        const permissionNotice = document.getElementById('permissionNotice');
+
+        let selectedFiles = [];
+
+        dropZone.addEventListener('click', () => fileInput.click());
+
+        dropZone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            dropZone.classList.add('dragover');
+        });
+        dropZone.addEventListener('dragleave', () => {
+            dropZone.classList.remove('dragover');
+        });
+        dropZone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            dropZone.classList.remove('dragover');
+            handleFiles(e.dataTransfer.files);
+        });
+
+        fileInput.addEventListener('change', () => {
+            handleFiles(fileInput.files);
+        });
+
+        function handleFiles(files) {
+            selectedFiles = Array.from(files).filter(file => file.type.startsWith('image/'));
+            if (selectedFiles.length === 0) {
+                status.textContent = 'Tidak ada file gambar yang dipilih.';
+                convertBtn.disabled = true;
+                return;
+            }
+            fileList.innerHTML = '';
+            selectedFiles.forEach(file => {
+                const div = document.createElement('div');
+                div.className = 'file-item';
+                div.innerHTML = `<span>${file.name}</span><span>${(file.size / 1024).toFixed(1)} KB</span>`;
+                fileList.appendChild(div);
+            });
+            convertBtn.disabled = false;
+            status.textContent = `${selectedFiles.length} file siap dikonversi.`;
+            permissionNotice.style.display = 'block';
+        }
+
+        function convertFileToWebP(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    const img = new Image();
+                    img.onload = () => {
+                        const canvas = document.createElement('canvas');
+                        canvas.width = img.naturalWidth;
+                        canvas.height = img.naturalHeight;
+                        const ctx = canvas.getContext('2d');
+                        ctx.drawImage(img, 0, 0);
+                        canvas.toBlob((blob) => {
+                            if (blob) {
+                                resolve({
+                                    name: file.name.replace(/\.[^.]+$/, '.webp'),
+                                    blob: blob
+                                });
+                            } else {
+                                reject(new Error('Gagal membuat blob WebP'));
+                            }
+                        }, 'image/webp', 0.8);
+                    };
+                    img.onerror = () => reject(new Error('Gagal memuat gambar'));
+                    img.src = e.target.result;
+                };
+                reader.onerror = () => reject(new Error('Gagal membaca file'));
+                reader.readAsDataURL(file);
+            });
+        }
+
+        convertBtn.addEventListener('click', async () => {
+            if (selectedFiles.length === 0) return;
+            convertBtn.disabled = true;
+            progressContainer.style.display = 'block';
+            progressBar.style.width = '0%';
+            status.textContent = 'Mengonversi...';
+
+            const zip = new JSZip();
+            let successCount = 0;
+            let failCount = 0;
+
+            for (let i = 0; i < selectedFiles.length; i++) {
+                const file = selectedFiles[i];
+                try {
+                    const result = await convertFileToWebP(file);
+                    zip.file(result.name, result.blob);
+                    successCount++;
+                } catch (err) {
+                    console.error(`Gagal: ${file.name}`, err);
+                    failCount++;
+                }
+                const percent = Math.round(((i + 1) / selectedFiles.length) * 100);
+                progressBar.style.width = percent + '%';
+            }
+
+            if (successCount > 0) {
+                status.textContent = `Berhasil: ${successCount}, Gagal: ${failCount}. Menyiapkan unduhan...`;
+                const zipBlob = await zip.generateAsync({ type: 'blob' });
+                const link = document.createElement('a');
+                link.href = URL.createObjectURL(zipBlob);
+                link.download = 'webp_results.zip';
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+                URL.revokeObjectURL(link.href);
+                status.textContent = `Selesai! ${successCount} file dikonversi dan diunduh sebagai ZIP.`;
+            } else {
+                status.textContent = 'Tidak ada file yang berhasil dikonversi.';
+            }
+
+            progressContainer.style.display = 'none';
+            convertBtn.disabled = false;
+            permissionNotice.style.display = 'none';
+        });
+    </script>
+</body>
+</html>

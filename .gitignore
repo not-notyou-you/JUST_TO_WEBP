@@ -1,0 +1,10 @@
+# Ignore all files and subdirectories inside INPUT and OUTPUT
+INPUT/*
+OUTPUT/*
+
+# Keep the .gitkeep files so the folders remain in the repository
+!INPUT/.gitkeep
+!OUTPUT/.gitkeep
+
+# Ignore the generated report file
+report.txt
