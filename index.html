@@ -1,10 +1,13 @@
 <!DOCTYPE html>
-<html lang="id">
+<html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>JUST TO WEBP</title>
+    <link rel="icon" href="the.ico" type="image/x-icon">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/utif@3.1.0/UTIF.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js"></script>
     <style>
         * {
             margin: 0;
@@ -23,7 +26,7 @@
         .container {
             background: #e0f7fa;
             border-radius: 30px;
-            box-shadow: 0 20px 40px rgba(0,0,0,0.25), 
+            box-shadow: 0 20px 40px rgba(0,0,0,0.25),
                         0 10px 10px rgba(0,0,0,0.1),
                         inset 0 2px 4px rgba(255,255,255,0.6),
                         inset 0 -2px 4px rgba(0,0,0,0.05);
@@ -42,7 +45,13 @@
         }
         .subtitle {
             color: #00695c;
+            margin-bottom: 10px;
+        }
+        .formats {
+            color: #00838f;
             margin-bottom: 30px;
+            font-size: 0.85rem;
+            line-height: 1.6;
         }
         .drop-zone {
             border: 3px dashed #00acc1;
@@ -159,11 +168,15 @@
 <body>
     <div class="container">
         <h1>JUST TO WEBP</h1>
-        <p class="subtitle">Ubah gambar apa pun menjadi WebP dengan mudah</p>
+        <p class="subtitle">by notyou</p>
+        <p class="formats">
+            JPG · JPEG · JFIF · PNG · BMP · GIF · WebP · ICO<br>
+            TIFF · TIF · SVG · AVIF · HEIC · HEIF
+        </p>
         <div class="drop-zone" id="dropZone">
             <p><strong>Drop your file here</strong></p>
-            <p>atau klik untuk memilih file (mendukung banyak file)</p>
-            <input type="file" id="fileInput" multiple accept="image/*">
+            <p>or click to browse files (multiple supported)</p>
+            <input type="file" id="fileInput" multiple accept="image/*,.ico,.tif,.tiff,.heic,.heif,.jfif,.avif,.svg">
         </div>
         <div class="file-list" id="fileList"></div>
         <div class="progress" id="progressContainer">
@@ -172,10 +185,20 @@
         <button class="btn" id="convertBtn" disabled>Convert to WebP</button>
         <div class="status" id="status"></div>
         <div class="notification" id="permissionNotice" style="display:none;">
-            Browser mungkin meminta izin untuk mengunduh beberapa file. Izinkan untuk menyimpan hasil konversi.
+            Your browser may ask for permission to download multiple files. Please allow to save the conversion results.
         </div>
     </div>
     <script>
+        const SUPPORTED_EXTENSIONS = new Set([
+            'jpg', 'jpeg', 'jfif', 'png', 'bmp', 'gif',
+            'webp', 'ico', 'tiff', 'tif', 'svg', 'avif',
+            'heic', 'heif'
+        ]);
+
+        const TIFF_EXTENSIONS = new Set(['tiff', 'tif']);
+        const HEIC_EXTENSIONS = new Set(['heic', 'heif']);
+        const SVG_EXTENSIONS = new Set(['svg']);
+
         const dropZone = document.getElementById('dropZone');
         const fileInput = document.getElementById('fileInput');
         const fileList = document.getElementById('fileList');
@@ -187,29 +210,33 @@
 
         let selectedFiles = [];
 
-        dropZone.addEventListener('click', () => fileInput.click());
+        function getExt(file) {
+            return file.name.split('.').pop().toLowerCase();
+        }
 
+        function isSupported(file) {
+            if (SUPPORTED_EXTENSIONS.has(getExt(file))) return true;
+            if (file.type.startsWith('image/')) return true;
+            return false;
+        }
+
+        dropZone.addEventListener('click', () => fileInput.click());
         dropZone.addEventListener('dragover', (e) => {
             e.preventDefault();
             dropZone.classList.add('dragover');
         });
-        dropZone.addEventListener('dragleave', () => {
-            dropZone.classList.remove('dragover');
-        });
+        dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
         dropZone.addEventListener('drop', (e) => {
             e.preventDefault();
             dropZone.classList.remove('dragover');
             handleFiles(e.dataTransfer.files);
         });
-
-        fileInput.addEventListener('change', () => {
-            handleFiles(fileInput.files);
-        });
+        fileInput.addEventListener('change', () => handleFiles(fileInput.files));
 
         function handleFiles(files) {
-            selectedFiles = Array.from(files).filter(file => file.type.startsWith('image/'));
+            selectedFiles = Array.from(files).filter(isSupported);
             if (selectedFiles.length === 0) {
-                status.textContent = 'Tidak ada file gambar yang dipilih.';
+                status.textContent = 'No supported image files selected.';
                 convertBtn.disabled = true;
                 return;
             }
@@ -221,46 +248,168 @@
                 fileList.appendChild(div);
             });
             convertBtn.disabled = false;
-            status.textContent = `${selectedFiles.length} file siap dikonversi.`;
+            status.textContent = `${selectedFiles.length} file(s) ready to convert.`;
             permissionNotice.style.display = 'block';
         }
 
-        function convertFileToWebP(file) {
+        function canvasToWebPBlob(canvas) {
+            return new Promise((resolve, reject) => {
+                canvas.toBlob((blob) => {
+                    if (blob) resolve(blob);
+                    else reject(new Error('Browser failed to encode WebP'));
+                }, 'image/webp', 0.85);
+            });
+        }
+
+        function loadImageToCanvas(src) {
+            return new Promise((resolve, reject) => {
+                const img = new Image();
+                img.onerror = () => reject(new Error('Failed to decode image'));
+                img.onload = () => {
+                    const canvas = document.createElement('canvas');
+                    canvas.width = img.naturalWidth;
+                    canvas.height = img.naturalHeight;
+                    const ctx = canvas.getContext('2d');
+                    ctx.drawImage(img, 0, 0);
+                    resolve(canvas);
+                };
+                img.src = src;
+            });
+        }
+
+        function convertTiff(file) {
             return new Promise((resolve, reject) => {
                 const reader = new FileReader();
+                reader.onerror = () => reject(new Error('Failed to read TIFF file'));
                 reader.onload = (e) => {
-                    const img = new Image();
-                    img.onload = () => {
+                    try {
+                        const buffer = e.target.result;
+                        const ifds = UTIF.decode(buffer);
+                        if (!ifds || ifds.length === 0) {
+                            reject(new Error('No valid IFDs found in TIFF'));
+                            return;
+                        }
+                        UTIF.decodeImage(buffer, ifds[0]);
+                        const ifd = ifds[0];
+                        const rgba = UTIF.toRGBA8(ifd);
+                        const width = ifd.width;
+                        const height = ifd.height;
                         const canvas = document.createElement('canvas');
-                        canvas.width = img.naturalWidth;
-                        canvas.height = img.naturalHeight;
+                        canvas.width = width;
+                        canvas.height = height;
                         const ctx = canvas.getContext('2d');
-                        ctx.drawImage(img, 0, 0);
-                        canvas.toBlob((blob) => {
-                            if (blob) {
-                                resolve({
-                                    name: file.name.replace(/\.[^.]+$/, '.webp'),
-                                    blob: blob
-                                });
-                            } else {
-                                reject(new Error('Gagal membuat blob WebP'));
-                            }
-                        }, 'image/webp', 0.8);
-                    };
-                    img.onerror = () => reject(new Error('Gagal memuat gambar'));
-                    img.src = e.target.result;
+                        const imageData = ctx.createImageData(width, height);
+                        imageData.data.set(rgba);
+                        ctx.putImageData(imageData, 0, 0);
+                        resolve(canvas);
+                    } catch (err) {
+                        reject(new Error('TIFF decode failed: ' + err.message));
+                    }
                 };
-                reader.onerror = () => reject(new Error('Gagal membaca file'));
+                reader.readAsArrayBuffer(file);
+            });
+        }
+
+        function convertHeic(file) {
+            return new Promise((resolve, reject) => {
+                heic2any({ blob: file, toType: 'image/png', quality: 1 })
+                    .then((pngBlob) => {
+                        const url = URL.createObjectURL(pngBlob);
+                        return loadImageToCanvas(url).then((canvas) => {
+                            URL.revokeObjectURL(url);
+                            resolve(canvas);
+                        });
+                    })
+                    .catch((err) => reject(new Error('HEIC decode failed: ' + err.message)));
+            });
+        }
+
+        function convertSvg(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onerror = () => reject(new Error('Failed to read SVG file'));
+                reader.onload = (e) => {
+                    const svgText = e.target.result;
+                    const parser = new DOMParser();
+                    const doc = parser.parseFromString(svgText, 'image/svg+xml');
+                    const svgEl = doc.querySelector('svg');
+                    if (!svgEl) {
+                        reject(new Error('Invalid SVG file'));
+                        return;
+                    }
+                    let width = parseFloat(svgEl.getAttribute('width')) || 0;
+                    let height = parseFloat(svgEl.getAttribute('height')) || 0;
+                    if (!width || !height) {
+                        const vb = svgEl.getAttribute('viewBox');
+                        if (vb) {
+                            const parts = vb.split(/[\s,]+/);
+                            width = parseFloat(parts[2]) || 800;
+                            height = parseFloat(parts[3]) || 600;
+                        } else {
+                            width = 800;
+                            height = 600;
+                        }
+                    }
+                    svgEl.setAttribute('width', width);
+                    svgEl.setAttribute('height', height);
+                    const serialized = new XMLSerializer().serializeToString(svgEl);
+                    const blob = new Blob([serialized], { type: 'image/svg+xml' });
+                    const url = URL.createObjectURL(blob);
+                    loadImageToCanvas(url)
+                        .then((canvas) => {
+                            URL.revokeObjectURL(url);
+                            resolve(canvas);
+                        })
+                        .catch((err) => {
+                            URL.revokeObjectURL(url);
+                            reject(err);
+                        });
+                };
+                reader.readAsText(file);
+            });
+        }
+
+        function convertGeneric(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onerror = () => reject(new Error('Failed to read file'));
+                reader.onload = (e) => {
+                    loadImageToCanvas(e.target.result)
+                        .then(resolve)
+                        .catch(reject);
+                };
                 reader.readAsDataURL(file);
             });
         }
 
+        async function convertFileToWebP(file) {
+            const ext = getExt(file);
+            let canvas;
+
+            if (TIFF_EXTENSIONS.has(ext)) {
+                canvas = await convertTiff(file);
+            } else if (HEIC_EXTENSIONS.has(ext)) {
+                canvas = await convertHeic(file);
+            } else if (SVG_EXTENSIONS.has(ext)) {
+                canvas = await convertSvg(file);
+            } else {
+                canvas = await convertGeneric(file);
+            }
+
+            const blob = await canvasToWebPBlob(canvas);
+            return {
+                name: file.name.replace(/\.[^.]+$/, '.webp'),
+                blob: blob
+            };
+        }
+
         convertBtn.addEventListener('click', async () => {
             if (selectedFiles.length === 0) return;
+
             convertBtn.disabled = true;
             progressContainer.style.display = 'block';
             progressBar.style.width = '0%';
-            status.textContent = 'Mengonversi...';
+            status.textContent = 'Converting...';
 
             const zip = new JSZip();
             let successCount = 0;
@@ -273,26 +422,26 @@
                     zip.file(result.name, result.blob);
                     successCount++;
                 } catch (err) {
-                    console.error(`Gagal: ${file.name}`, err);
+                    console.error(`Failed: ${file.name}`, err);
                     failCount++;
                 }
-                const percent = Math.round(((i + 1) / selectedFiles.length) * 100);
-                progressBar.style.width = percent + '%';
+                progressBar.style.width = Math.round(((i + 1) / selectedFiles.length) * 100) + '%';
             }
 
             if (successCount > 0) {
-                status.textContent = `Berhasil: ${successCount}, Gagal: ${failCount}. Menyiapkan unduhan...`;
+                status.textContent = `Success: ${successCount}, Failed: ${failCount}. Preparing download...`;
                 const zipBlob = await zip.generateAsync({ type: 'blob' });
+                const objectUrl = URL.createObjectURL(zipBlob);
                 const link = document.createElement('a');
-                link.href = URL.createObjectURL(zipBlob);
+                link.href = objectUrl;
                 link.download = 'webp_results.zip';
                 document.body.appendChild(link);
                 link.click();
                 document.body.removeChild(link);
-                URL.revokeObjectURL(link.href);
-                status.textContent = `Selesai! ${successCount} file dikonversi dan diunduh sebagai ZIP.`;
+                setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+                status.textContent = `Done! ${successCount} file(s) converted and downloaded as ZIP.`;
             } else {
-                status.textContent = 'Tidak ada file yang berhasil dikonversi.';
+                status.textContent = 'No files were converted successfully.';
             }
 
             progressContainer.style.display = 'none';
