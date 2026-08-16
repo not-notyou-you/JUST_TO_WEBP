@@ -9,7 +9,7 @@ A versatile tool designed to easily convert various image formats into the highl
 
 ## Supported Input Formats
 
-JPG, JPEG, PNG, BMP, TIFF, TIF, GIF, WEBP, ICO, JFIF
+JPG · JPEG · JFIF · PNG · BMP · GIF · WebP · ICO · TIFF · TIF · SVG · AVIF · HEIC · HEIF
 
 ## Project Structure
 
